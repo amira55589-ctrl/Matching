@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocabulary Matching Task</title>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card-bg: #ffffff;
+      --primary: #007bff;
+      --success: #28a745;
+      --error: #dc3545;
+      --text: #333;
+      --border: #dee2e6;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 900px;
+      width: 100%;
+      background: var(--card-bg);
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 5px;
+      color: #2c3e50;
+    }
+
+    .instructions {
+      text-align: center;
+      color: #666;
+      margin-bottom: 20px;
+      font-size: 0.95rem;
+    }
+
+    .matching-game {
+      display: flex;
+      gap: 25px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .column {
+      flex: 1;
+      min-width: 260px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .column-title {
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 5px;
+      color: #555;
+      text-transform: uppercase;
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+    }
+
+    .item {
+      padding: 14px 16px;
+      background: #e9ecef;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+      font-size: 0.95rem;
+    }
+
+    .item:hover:not(.matched) {
+      background: #d1d7db;
+      transform: translateY(-2px);
+    }
+
+    .item.selected {
+      background: #cce5ff;
+      border-color: var(--primary);
+      color: #004085;
+      box-shadow: 0 0 0 3px rgba(0,123,255,0.2);
+    }
+
+    .item.matched {
+      background: #d4edda;
+      border-color: var(--success);
+      color: #155724;
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    .item.wrong {
+      animation: shake 0.4s ease;
+      background: #f8d7da;
+      border-color: var(--error);
+      color: #721c24;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-6px); }
+    }
+
+    #message {
+      text-align: center;
+      margin-top: 20px;
+      font-weight: 600;
+      min-height: 24px;
+      font-size: 1rem;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    button {
+      padding: 10px 22px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #0056b3; }
+    button:active { transform: scale(0.98); }
+
+    #progress {
+      text-align: center;
+      margin-top: 10px;
+      color: #666;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Vocabulary Matching Task</h1>
+    <p class="instructions">Click a word on the left, then click its matching definition on the right.</p>
+    
+    <div class="matching-game">
+      <div class="column">
+        <div class="column-title">Words / Phrases</div>
+        <div id="terms"></div>
+      </div>
+      <div class="column">
+        <div class="column-title">Definitions</div>
+        <div id="definitions"></div>
+      </div>
+    </div>
+
+    <div id="message"></div>
+    <div id="progress"></div>
+    
+    <div class="controls">
+      <button id="resetBtn">🔄 Reset Game</button>
+    </div>
+  </div>
+
+  <script>
+    const vocabulary = [
+      { id: 1, term: "baggy", definition: "very loose clothes" },
+      { id: 2, term: "sole", definition: "bottom of a shoe" },
+      { id: 3, term: "lace", definition: "string for shoes" },
+      { id: 4, term: "nu metal", definition: "a type of music" },
+      { id: 5, term: "gather", definition: "bring together" },
+      { id: 6, term: "perform", definition: "sing or act for people" },
+      { id: 7, term: "post them on", definition: "put online" },
+      { id: 8, term: "hooded top", definition: "hoodie" },
+      { id: 9, term: "wardrobe", definition: "your clothes" },
+      { id: 10, term: "label", definition: "tag on clothes" },
+      { id: 11, term: "brand name", definition: "company name" },
+      { id: 12, term: "hang out", definition: "spend time with friends" },
+      { id: 13, term: "give up", definition: "stop trying" },
+      { id: 14, term: "succeed", definition: "do well / win" }
+    ];
+
+    let selectedTerm = null;
+    let selectedDef = null;
+    let matchedCount = 0;
+
+    const termsCol = document.getElementById('terms');
+    const defsCol = document.getElementById('definitions');
+    const message = document.getElementById('message');
+    const progress = document.getElementById('progress');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function shuffleArray(arr) {
+      return arr.sort(() => Math.random() - 0.5);
+    }
+
+    function initGame() {
+      termsCol.innerHTML = '';
+      defsCol.innerHTML = '';
+      matchedCount = 0;
+      selectedTerm = null;
+      selectedDef = null;
+      message.textContent = '';
+      updateProgress();
+
+      // Render terms (left column)
+      vocabulary.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'item';
+        el.textContent = item.term;
+        el.dataset.id = item.id;
+        el.dataset.type = 'term';
+        el.addEventListener('click', handleSelection);
+        termsCol.appendChild(el);
+      });
+
+      // Render definitions (right column, shuffled)
+      const shuffledDefs = shuffleArray([...vocabulary]);
+      shuffledDefs.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'item';
+        el.textContent = item.definition;
+        el.dataset.id = item.id;
+        el.dataset.type = 'def';
+        el.addEventListener('click', handleSelection);
+        defsCol.appendChild(el);
+      });
+    }
+
+    function handleSelection(e) {
+      const el = e.target;
+      if (el.classList.contains('matched')) return;
+
+      const type = el.dataset.type;
+
+      if (type === 'term') {
+        if (selectedTerm) selectedTerm.classList.remove('selected');
+        selectedTerm = el;
+        el.classList.add('selected');
+      } else {
+        if (selectedDef) selectedDef.classList.remove('selected');
+        selectedDef = el;
+        el.classList.add('selected');
+      }
+
+      if (selectedTerm && selectedDef) {
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      const termId = selectedTerm.dataset.id;
+      const defId = selectedDef.dataset.id;
+
+      if (termId === defId) {
+        // Correct match
+        selectedTerm.classList.remove('selected');
+        selectedDef.classList.remove('selected');
+        selectedTerm.classList.add('matched');
+        selectedDef.classList.add('matched');
+        
+        selectedTerm = null;
+        selectedDef = null;
+        matchedCount++;
+        
+        message.style.color = 'var(--success)';
+        message.textContent = '✅ Correct!';
+        updateProgress();
+
+        if (matchedCount === vocabulary.length) {
+          message.textContent = '🏆 Excellent! You matched all the words!';
+        }
+      } else {
+        // Incorrect match
+        selectedTerm.classList.add('wrong');
+        selectedDef.classList.add('wrong');
+        message.style.color = 'var(--error)';
+        message.textContent = '❌ Try again!';
+
+        setTimeout(() => {
+          if (selectedTerm) {
+            selectedTerm.classList.remove('wrong', 'selected');
+            selectedTerm = null;
+          }
+          if (selectedDef) {
+            selectedDef.classList.remove('wrong', 'selected');
+            selectedDef = null;
+          }
+          message.textContent = '';
+        }, 800);
+      }
+    }
+
+    function updateProgress() {
+      progress.textContent = `Matched: ${matchedCount} / ${vocabulary.length}`;
+    }
+
+    resetBtn.addEventListener('click', initGame);
+
+    // Start the game on load
+    initGame();
+  </script>
+</body>
+</html>
